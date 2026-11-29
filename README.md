@@ -15,7 +15,7 @@ UNITARES Resident       conversation · providers · tools · queues
       |
 public unitares-sdk     identity · check-ins · policy responses · memory
       |
-UNITARES Core           governance · audit · knowledge · dialectic
+UNITARES Core           governance · audit · knowledge · structured review
 ```
 
 Resident has no direct database access, imports no UNITARES server internals,
@@ -51,7 +51,7 @@ Runtime configuration uses ordinary environment variables:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `UNITARES_RESIDENT_NAME` | `UNITARES Resident` | Cosmetic resident name and identity-anchor label |
+| `UNITARES_RESIDENT_NAME` | `UNITARES Resident` | Cosmetic agent name and identity-anchor label |
 | `UNITARES_MCP_URL` | `http://127.0.0.1:8767/mcp/` | Public UNITARES MCP endpoint |
 | `UNITARES_RESIDENT_INTERVAL_SECONDS` | `60` | Seconds between runtime cycles |
 | `UNITARES_RESIDENT_CYCLE_TIMEOUT_SECONDS` | `120` | Maximum duration of one cycle |
