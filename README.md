@@ -15,7 +15,7 @@ UNITARES Resident       conversation · providers · tools · queues
       |
 public unitares-sdk     identity · check-ins · policy responses · memory
       |
-UNITARES Core           governance · audit · knowledge · dialectic
+UNITARES Core           governance · audit · knowledge · reviews
 ```
 
 Resident has no direct database access, imports no UNITARES server internals,
