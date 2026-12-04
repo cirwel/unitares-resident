@@ -66,3 +66,12 @@ def test_missing_contract_file_is_blind_not_clean():
         assess("a" * 40, "b" * 40, None, "new-hash")
     with pytest.raises(DriftError):
         assess("a" * 40, "b" * 40, "old-hash", None)
+
+
+def test_workflow_auto_closes_only_on_explicit_false_drift():
+    """Auto-close must gate on == 'false' so blind/failed runs never close issues."""
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/contract-drift.yml").read_text()
+    assert "if: steps.drift.outputs.drift == 'true'" in workflow
+    assert "if: steps.drift.outputs.drift == 'false'" in workflow
+    assert "gh issue close" in workflow

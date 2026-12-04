@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import json
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from unitares_resident.cli import run_live_doctor
@@ -48,12 +53,46 @@ def test_accepts_compatible_live_discovery():
     assert report["lifecycle_envelope"] == "unitares.lifecycle-envelope.v1"
 
 
-@pytest.mark.parametrize("version", ["1.1.0", "1.52.0", "2.0.0", "2.5.0"])
+@pytest.mark.parametrize("version", ["1.1.0", "1.52.0", "2.0.0", "2.5.0", "2.11.0"])
 def test_accepts_supported_interface_majors(version):
-    """Core v4.1.0 ships interface 2.5.0; 1.x Cores stay supported."""
+    """Core 4.x ships interface 2.5.0 through 2.11.0; 1.x Cores stay supported."""
     report = validate_discovery(_discovery(version))
     assert report["compatible"] is True
     assert report["interface"]["version"] == version
+
+
+def test_check_core_contract_accepts_2_11_0_artifact(tmp_path: Path):
+    """Interface 2.11.0 adds progressive advertisement and opt-in receipt metadata."""
+    artifact = _contract("2.11.0")
+    artifact["advertisement"] = {
+        "default_mode": "progressive",
+        "progressive_entrypoints": ["list_tools", "describe_tool", "use_tool"],
+    }
+    artifact["capabilities"] = [
+        {"name": name} for name in REQUIRED_LIFECYCLE_CAPABILITIES
+    ]
+    artifact["federation"]["lifecycle"]["success_envelope"]["opt_in_omissions"] = [
+        {
+            "tool": "sync_state",
+            "arguments": {"response_mode": "receipt"},
+            "schema": "sync_state.receipt.v1",
+            "may_omit": ["next_action"],
+        }
+    ]
+    contract_path = tmp_path / "interface-contract.v1.json"
+    contract_path.write_text(json.dumps(artifact), encoding="utf-8")
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "check_core_contract.py"
+    proc = subprocess.run(
+        [sys.executable, str(script), str(contract_path)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    report = json.loads(proc.stdout)
+    assert report["compatible"] is True
+    assert report["interface"]["version"] == "2.11.0"
 
 
 @pytest.mark.parametrize("version", ["1.0.0", "3.0.0", "banana"])

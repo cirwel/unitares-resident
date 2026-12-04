@@ -28,15 +28,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: cirwel/unitares
-          # Core v4.1.0 release commit (tag v4.1.0, cirwel/unitares#3358),
-          # which ships interface contract 2.5.0. Pinning a specific commit
+          # Contract-producing commit on Core master (cirwel/unitares#3445),
+          # which ships interface contract 2.11.0. Pinning a specific commit
           # keeps this consumer gate reproducible; advance it whenever
           # docs/interface-contract.v1.json changes on Core's default branch
           # (contract-drift.yml reports when it has — see that workflow for
           # why this pin needs a reporter at all: it already shipped once
           # pointing at a pre-merge draft commit whose surface_sha256 didn't
           # match what actually merged).
-          ref: 56a674bfedc7e4a41e31fcb9ab162a43e7e9dab8
+          ref: 9a7763dc7c62c409b928a0cd2993e2db41683aeb
           path: .contract/core
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
