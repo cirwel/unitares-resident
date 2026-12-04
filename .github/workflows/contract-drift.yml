@@ -54,9 +54,25 @@ jobs:
             printf 'against the new artifact before merging.\n\n'
             printf 'Filed by `.github/workflows/contract-drift.yml`.\n'
           )
-          existing=$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number')
+          existing=$(gh issue list --state open --search "$TITLE in:title" --json number,title --jq 'map(select(.title == env.TITLE))[0].number // empty')
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body "$body"
           else
             gh issue create --title "$TITLE" --body "$body"
           fi
+
+      - name: Close the resolved drift issue
+        if: steps.drift.outputs.drift == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "core-contract pin has fallen behind Core"
+        run: |
+          pinned_ref=$(jq -r '.pinned_ref' drift.json)
+          surface=$(jq -r '.pinned_surface_sha256' drift.json)
+          comment=$(
+            printf 'The pinned `core-contract` ref (`%s`, `surface_sha256` `%s`) now matches Core'\''s default branch.\n\n' "$pinned_ref" "$surface"
+            printf 'Closed by `.github/workflows/contract-drift.yml`.\n'
+          )
+          for issue in $(gh issue list --state open --search "$TITLE in:title" --json number,title --jq 'map(select(.title == env.TITLE))[].number'); do
+            gh issue close "$issue" --reason completed --comment "$comment"
+          done
