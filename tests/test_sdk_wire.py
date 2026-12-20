@@ -172,16 +172,6 @@ def _full_checkin_reply(effective: str, recommended: str) -> dict:
     }
 
 
-async def _check_in(reply: dict) -> AsyncMock:
-    factory, session = _wired_client(PROGRESSIVE_SURFACE, [reply])
-    agent = ResidentAgent(ResidentConfig(), backend=None)  # type: ignore[arg-type]
-    async with factory() as client:
-        await agent._handle_cycle_result(
-            client, CycleResult(summary="bounded work", confidence=0.7)
-        )
-    return session
-
-
 def _assert_one_compact_checkin(session: AsyncMock) -> None:
     session.call_tool.assert_awaited_once()
     wire_name, wire_args = session.call_tool.await_args.args
@@ -193,24 +183,38 @@ def _assert_one_compact_checkin(session: AsyncMock) -> None:
     assert wire_args["confidence"] == 0.7
 
 
+async def _check_in(reply: dict) -> AsyncMock:
+    """Run one cycle result through the real client and check the wire call,
+    on the error path too."""
+    factory, session = _wired_client(PROGRESSIVE_SURFACE, [reply])
+    agent = ResidentAgent(ResidentConfig(), backend=None)  # type: ignore[arg-type]
+    try:
+        async with factory() as client:
+            await agent._handle_cycle_result(
+                client, CycleResult(summary="bounded work", confidence=0.7)
+            )
+    finally:
+        _assert_one_compact_checkin(session)
+    return session
+
+
 @pytest.mark.asyncio
 async def test_effective_proceed_checks_in_once_in_compact_mode():
-    session = await _check_in(_compact_checkin_reply("proceed"))
-    _assert_one_compact_checkin(session)
+    await _check_in(_compact_checkin_reply("proceed"))
 
 
 @pytest.mark.asyncio
-async def test_compact_pause_surfaces_as_verdict_error():
+@pytest.mark.parametrize("verdict", ["pause", "reject"])
+async def test_compact_pause_or_reject_surfaces_as_verdict_error(verdict):
     with pytest.raises(VerdictError) as raised:
-        await _check_in(_compact_checkin_reply("pause"))
-    assert raised.value.verdict == "pause"
+        await _check_in(_compact_checkin_reply(verdict))
+    assert raised.value.verdict == verdict
 
 
 @pytest.mark.asyncio
 async def test_observed_pause_recommendation_does_not_stop_the_resident():
     """Core 4.x default posture: a recommended pause is advice, not a hold."""
-    session = await _check_in(_full_checkin_reply("proceed", recommended="pause"))
-    _assert_one_compact_checkin(session)
+    await _check_in(_full_checkin_reply("proceed", recommended="pause"))
 
 
 @pytest.mark.asyncio
@@ -223,9 +227,16 @@ async def test_effective_pause_or_reject_surfaces_as_verdict_error(verdict):
 
 
 @pytest.mark.asyncio
-async def test_failed_resume_never_falls_back_to_a_fresh_mint(tmp_path, monkeypatch):
-    """An anchor whose proof Core refuses must stop the cycle, not onboard."""
-    monkeypatch.delenv("UNITARES_FIRST_RUN", raising=False)
+@pytest.mark.parametrize("first_run", [None, "1"])
+async def test_failed_resume_never_falls_back_to_a_fresh_mint(
+    tmp_path, monkeypatch, first_run
+):
+    """An anchor whose proof Core refuses must stop the cycle, not onboard,
+    even when the operator has allowed a first run."""
+    if first_run is None:
+        monkeypatch.delenv("UNITARES_FIRST_RUN", raising=False)
+    else:
+        monkeypatch.setenv("UNITARES_FIRST_RUN", first_run)
     agent_uuid = "11111111-2222-3333-4444-555555555555"
     anchor = tmp_path / "anchor.json"
     anchor.write_text(
@@ -233,7 +244,18 @@ async def test_failed_resume_never_falls_back_to_a_fresh_mint(tmp_path, monkeypa
     )
     factory, session = _wired_client(
         PROGRESSIVE_SURFACE + ("identity", "onboard"),
-        [{"success": False, "error": "continuity proof rejected"}] * 2,
+        [
+            {"success": False, "error": "continuity proof rejected"},
+            # A fallback mint would get this reply and succeed, failing the
+            # raises check below as well as the single-call check.
+            {
+                "success": True,
+                "tool": "onboard",
+                "next_action": "sync_state",
+                "agent_uuid": "99999999-8888-7777-6666-555555555555",
+                "client_session_id": "fresh-session",
+            },
+        ],
     )
     agent = ResidentAgent(ResidentConfig(), backend=None)  # type: ignore[arg-type]
     agent.session_file = anchor
