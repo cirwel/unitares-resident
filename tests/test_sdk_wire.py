@@ -80,7 +80,7 @@ PROGRESSIVE_SURFACE = (*REQUIRED_LIFECYCLE_CAPABILITIES, "list_tools", "use_tool
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("version", ["2.5.0", "2.11.0"])
+@pytest.mark.parametrize("version", ["2.5.0", "2.11.0", "3.1.0"])
 async def test_doctor_negotiates_through_the_real_sdk_client(version):
     factory, session = _wired_client(PROGRESSIVE_SURFACE, [_list_tools_reply(version)])
     report = await run_live_doctor(ResidentConfig(), client_factory=factory)
@@ -98,7 +98,7 @@ async def test_doctor_reaches_list_tools_through_use_tool_when_not_advertised():
     """A reduced default surface must not break negotiation."""
     factory, session = _wired_client(
         (*REQUIRED_LIFECYCLE_CAPABILITIES, "use_tool"),
-        [_list_tools_reply("2.11.0")],
+        [_list_tools_reply("3.1.0")],
     )
     report = await run_live_doctor(ResidentConfig(), client_factory=factory)
 
@@ -111,7 +111,7 @@ async def test_doctor_reaches_list_tools_through_use_tool_when_not_advertised():
 
 @pytest.mark.asyncio
 async def test_doctor_rejects_a_core_missing_a_lifecycle_capability():
-    reply = _list_tools_reply("2.11.0")
+    reply = _list_tools_reply("3.1.0")
     reply["tools"] = [{"name": "start_session"}]
     factory, _ = _wired_client(PROGRESSIVE_SURFACE, [reply])
     report = await run_live_doctor(ResidentConfig(), client_factory=factory)
