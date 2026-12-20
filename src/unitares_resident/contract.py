@@ -10,7 +10,12 @@ MIN_INTERFACE_VERSION = (1, 1, 0)
 # Interface 2.0.0 (Core v4.x) changed host selection for delegate_inference and
 # thorough consult only. Resident uses neither; it needs the four lifecycle
 # capabilities below, which 2.x still declares with the same success envelope.
-MAX_INTERFACE_MAJOR = 2
+# Interface 3.0.0 changed only what sync_state returns when the call names no
+# response_mode: the receipt, which may omit next_action. Resident always names
+# one (the SDK CycleResult default, "compact"; tests/test_runtime.py holds that),
+# so it still gets the full success envelope. 3.1.0 only names arguments a
+# tool schema lacks; no input schema moved.
+MAX_INTERFACE_MAJOR = 3
 LIFECYCLE_ENVELOPE_SCHEMA = "unitares.lifecycle-envelope.v1"
 REQUIRED_LIFECYCLE_CAPABILITIES = (
     "start_session",

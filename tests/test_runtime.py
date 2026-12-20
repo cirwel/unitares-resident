@@ -33,6 +33,20 @@ async def test_resident_turn_becomes_public_sdk_cycle_result():
 
 
 @pytest.mark.asyncio
+async def test_resident_checkin_names_a_response_mode():
+    """Interface 3.0.0 answers a sync_state that names no response_mode with the
+    receipt, which may omit next_action. Accepting major 3 (contract.py) relies
+    on Resident always naming the reply shape it reads."""
+    agent = ResidentAgent(
+        ResidentConfig(),
+        StubBackend(ResidentTurn(summary="s", complexity=0.1, confidence=0.5)),
+    )
+    result = await agent.run_cycle(None)  # type: ignore[arg-type]
+    assert result is not None
+    assert result.response_mode == "compact"
+
+
+@pytest.mark.asyncio
 async def test_idle_backend_skips_checkin():
     agent = ResidentAgent(ResidentConfig(), StubBackend(None))
     assert await agent.run_cycle(None) is None  # type: ignore[arg-type]
