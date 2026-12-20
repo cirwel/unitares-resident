@@ -15,7 +15,11 @@ from unittest.mock import AsyncMock
 import pytest
 from unitares_sdk.agent import CycleResult
 from unitares_sdk.client import GovernanceClient
-from unitares_sdk.errors import IdentityBootstrapRefused, VerdictError
+from unitares_sdk.errors import (
+    GovernanceToolRefused,
+    IdentityBootstrapRefused,
+    VerdictError,
+)
 
 from unitares_resident import ResidentAgent, ResidentConfig
 from unitares_resident.cli import run_live_doctor
@@ -110,31 +114,60 @@ async def test_doctor_reaches_list_tools_through_use_tool_when_not_advertised():
 
 
 @pytest.mark.asyncio
-async def test_doctor_rejects_a_core_missing_a_lifecycle_capability():
+@pytest.mark.parametrize("missing", REQUIRED_LIFECYCLE_CAPABILITIES)
+async def test_doctor_rejects_a_core_that_does_not_advertise_a_capability(missing):
     reply = _list_tools_reply("3.1.0")
-    reply["tools"] = [{"name": "start_session"}]
+    reply["tools"] = [
+        {"name": name} for name in REQUIRED_LIFECYCLE_CAPABILITIES if name != missing
+    ]
     factory, _ = _wired_client(PROGRESSIVE_SURFACE, [reply])
     report = await run_live_doctor(ResidentConfig(), client_factory=factory)
 
     assert report["status"] == "error"
-    assert "sync_state" in report["checks"]["contract_compatibility"]["error"]
+    error = report["checks"]["contract_compatibility"]["error"]
+    assert error == f"list_tools did not advertise {missing!r}"
 
 
-def _checkin_reply(effective: str, recommended: str | None = None) -> dict:
-    """A full-mode sync_state reply in the shape Core 4.x returns.
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing", REQUIRED_LIFECYCLE_CAPABILITIES)
+async def test_doctor_rejects_a_contract_that_does_not_declare_a_capability(missing):
+    reply = _list_tools_reply("3.1.0")
+    reply["interface_contract"]["federation"]["lifecycle"]["capabilities"] = [
+        name for name in REQUIRED_LIFECYCLE_CAPABILITIES if name != missing
+    ]
+    factory, _ = _wired_client(PROGRESSIVE_SURFACE, [reply])
+    report = await run_live_doctor(ResidentConfig(), client_factory=factory)
+
+    assert report["status"] == "error"
+    error = report["checks"]["contract_compatibility"]["error"]
+    assert error == f"lifecycle contract does not declare {missing!r}"
+
+
+def _compact_checkin_reply(action: str) -> dict:
+    """The default compact sync_state envelope: the verdict is the effective
+    action, lifted to ``state_summary.action``; no ``raw_governance``."""
+    return {
+        "success": True,
+        "tool": "sync_state",
+        "next_action": "continue",
+        "state_summary": {"action": action},
+    }
+
+
+def _full_checkin_reply(effective: str, recommended: str) -> dict:
+    """A full-mode reply carrying only ``raw_governance`` (no ``state_summary``).
 
     Core keeps the monitor's raw recommendation in ``policy_evaluation`` and
     projects ``decision.action`` to the effective action for the operator's
-    actuation posture.
+    actuation posture, so the two can differ.
     """
     return {
         "success": True,
         "tool": "sync_state",
         "next_action": "continue",
-        "state_summary": {"action": effective},
         "raw_governance": {
             "decision": {"action": effective},
-            "policy_evaluation": {"action": recommended or effective},
+            "policy_evaluation": {"action": recommended},
         },
     }
 
@@ -149,37 +182,54 @@ async def _check_in(reply: dict) -> AsyncMock:
     return session
 
 
+def _assert_one_compact_checkin(session: AsyncMock) -> None:
+    session.call_tool.assert_awaited_once()
+    wire_name, wire_args = session.call_tool.await_args.args
+    assert wire_name == "sync_state"
+    # contract.py accepts interface 3.x because Resident names a response
+    # mode; without one, 3.x returns a receipt that may omit next_action.
+    assert wire_args["response_mode"] == "compact"
+    assert wire_args["response_text"] == "bounded work"
+    assert wire_args["confidence"] == 0.7
+
+
 @pytest.mark.asyncio
-async def test_effective_proceed_checks_in():
-    session = await _check_in(_checkin_reply("proceed"))
-    assert session.call_tool.await_args.args[0] == "sync_state"
+async def test_effective_proceed_checks_in_once_in_compact_mode():
+    session = await _check_in(_compact_checkin_reply("proceed"))
+    _assert_one_compact_checkin(session)
+
+
+@pytest.mark.asyncio
+async def test_compact_pause_surfaces_as_verdict_error():
+    with pytest.raises(VerdictError) as raised:
+        await _check_in(_compact_checkin_reply("pause"))
+    assert raised.value.verdict == "pause"
 
 
 @pytest.mark.asyncio
 async def test_observed_pause_recommendation_does_not_stop_the_resident():
     """Core 4.x default posture: a recommended pause is advice, not a hold."""
-    await _check_in(_checkin_reply("proceed", recommended="pause"))
+    session = await _check_in(_full_checkin_reply("proceed", recommended="pause"))
+    _assert_one_compact_checkin(session)
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("verdict", ["pause", "reject"])
 async def test_effective_pause_or_reject_surfaces_as_verdict_error(verdict):
+    """The effective action decides, even when the recommendation says proceed."""
     with pytest.raises(VerdictError) as raised:
-        await _check_in(_checkin_reply(verdict))
+        await _check_in(_full_checkin_reply(verdict, recommended="proceed"))
     assert raised.value.verdict == verdict
 
 
 @pytest.mark.asyncio
-async def test_failed_resume_never_falls_back_to_a_fresh_mint(tmp_path):
+async def test_failed_resume_never_falls_back_to_a_fresh_mint(tmp_path, monkeypatch):
     """An anchor whose proof Core refuses must stop the cycle, not onboard."""
+    monkeypatch.delenv("UNITARES_FIRST_RUN", raising=False)
+    agent_uuid = "11111111-2222-3333-4444-555555555555"
     anchor = tmp_path / "anchor.json"
     anchor.write_text(
-        json.dumps(
-            {
-                "agent_uuid": "11111111-2222-3333-4444-555555555555",
-                "continuity_token": "v1.stale",
-            }
-        )
+        json.dumps({"agent_uuid": agent_uuid, "continuity_token": "v1.stale"})
     )
     factory, session = _wired_client(
         PROGRESSIVE_SURFACE + ("identity", "onboard"),
@@ -190,16 +240,19 @@ async def test_failed_resume_never_falls_back_to_a_fresh_mint(tmp_path):
     agent.legacy_session_file = None
 
     async with factory() as client:
-        with pytest.raises(Exception, match="continuity proof rejected"):
+        with pytest.raises(GovernanceToolRefused, match="continuity proof rejected"):
             await agent._ensure_identity(client)
 
-    called = [call.args[0] for call in session.call_tool.await_args_list]
-    assert called and set(called) == {"identity"}
-    assert "onboard" not in called and "start_session" not in called
+    session.call_tool.assert_awaited_once()
+    wire_name, wire_args = session.call_tool.await_args.args
+    assert wire_name == "identity"
+    assert wire_args["agent_uuid"] == agent_uuid
+    assert wire_args["continuity_token"] == "v1.stale"
+    assert wire_args["resume"] is True
 
 
 @pytest.mark.asyncio
-async def test_missing_anchor_makes_no_core_call(tmp_path, monkeypatch):
+async def test_missing_anchor_bootstrap_makes_no_core_request(tmp_path, monkeypatch):
     monkeypatch.delenv("UNITARES_FIRST_RUN", raising=False)
     factory, session = _wired_client(PROGRESSIVE_SURFACE, [])
     agent = ResidentAgent(ResidentConfig(), backend=None)  # type: ignore[arg-type]
@@ -207,6 +260,8 @@ async def test_missing_anchor_makes_no_core_call(tmp_path, monkeypatch):
     agent.legacy_session_file = None
 
     async with factory() as client:
+        requests_after_connect = len(session.mock_calls)
         with pytest.raises(IdentityBootstrapRefused):
             await agent._ensure_identity(client)
+        assert len(session.mock_calls) == requests_after_connect
     session.call_tool.assert_not_awaited()
