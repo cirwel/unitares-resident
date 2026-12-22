@@ -783,22 +783,22 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0,<10.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24,<2.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.12,<1.0" },
-    { name = "unitares-sdk", specifier = ">=0.7.0,<0.8.0" },
+    { name = "unitares-sdk", specifier = ">=0.7.1,<0.8.0" },
 ]
 provides-extras = ["dev"]
 
 [[package]]
 name = "unitares-sdk"
-version = "0.7.0"
+version = "0.7.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "mcp" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/59/64/5b914b6661169183cfd877b19579f567b5cf1c849361e8f2d373eda7bda6/unitares_sdk-0.7.0.tar.gz", hash = "sha256:a57e6ea86d0e4ded32a97a33bd48e760aefba3a776e86b4a84fa9f80982f26a4", size = 169365, upload-time = "2026-12-19T20:17:53.783Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e3/da/264dc4e5891c3601ec09c9abeac195e7686183380e0ab6bd3645d6ff8659/unitares_sdk-0.7.1.tar.gz", hash = "sha256:514e27e29c8c5c2a317023bfbdd8acfb9ae9684d1f0c404d7ca7e9055d2524eb", size = 172336, upload-time = "2026-12-22T02:09:20.423Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a7/3f/c83dd082d5eec67733369921d7c02ceec27754298ed451a0f3ce164979a2/unitares_sdk-0.7.0-py3-none-any.whl", hash = "sha256:d366ab34b8ed682cd837f9bd53a49a8801d858416256fcae897fefb8488f8c69", size = 112687, upload-time = "2026-12-19T20:17:52.658Z" },
+    { url = "https://files.pythonhosted.org/packages/58/65/3193e0e74b73517a69973367375ea3b39afb150faa08253df6c2e636cd2f/unitares_sdk-0.7.1-py3-none-any.whl", hash = "sha256:45e2b98a2b9d963359e14c26267c83d7d4930b5be58d6a88f7237d49feb22264", size = 113360, upload-time = "2026-12-22T02:09:19.124Z" },
 ]
 
 [[package]]
