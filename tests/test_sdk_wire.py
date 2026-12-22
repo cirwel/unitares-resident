@@ -227,6 +227,30 @@ async def test_effective_pause_or_reject_surfaces_as_verdict_error(verdict):
 
 
 @pytest.mark.asyncio
+async def test_unassessed_checkin_is_recorded_without_a_verdict(monkeypatch):
+    """A Core with no assessor returns a receipt. The Resident must neither
+    stop nor report a verdict nobody gave."""
+    on_after_checkin = AsyncMock()
+    monkeypatch.setattr(ResidentAgent, "on_after_checkin", on_after_checkin)
+    reply = {
+        "success": True,
+        "tool": "sync_state",
+        "assessor": "none",
+        "checkpoint": {
+            "checkpoint_id": "c1",
+            "seq": 1,
+            "status": "accepted",
+            "assessment": {"assessor": "none", "status": "not_requested"},
+        },
+    }
+    await _check_in(reply)
+    on_after_checkin.assert_not_awaited()
+
+    await _check_in(_compact_checkin_reply("proceed"))
+    on_after_checkin.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("first_run", [None, "1"])
 async def test_failed_resume_never_falls_back_to_a_fresh_mint(
     tmp_path, monkeypatch, first_run
