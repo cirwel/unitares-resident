@@ -58,16 +58,16 @@ Runtime configuration uses ordinary environment variables:
 
 ### First run
 
-A server registers a resident only if it was started with that name listed. This
-is needed once: after its first run, the resident keeps its identity and runs on
-the same server without the list.
+A server registers your agent only if it was started with the agent's name
+listed. This is needed once: after its first run, the agent keeps its identity
+and runs on the same server without the list.
 
 ```bash
 uvx unitares stop
 UNITARES_RESIDENTS="UNITARES Resident" uvx unitares
 ```
 
-Then start your resident once with `UNITARES_FIRST_RUN=1`. The listed name must
+Then start your agent once with `UNITARES_FIRST_RUN=1`. The listed name must
 match `UNITARES_RESIDENT_NAME`; if it does not, the first run stops with
 `ResidentRegistrationRefused`. The identity is saved under
 `~/.unitares/anchors/`; keep that folder.
