@@ -56,5 +56,21 @@ Runtime configuration uses ordinary environment variables:
 | `UNITARES_RESIDENT_INTERVAL_SECONDS` | `60` | Seconds between runtime cycles |
 | `UNITARES_RESIDENT_CYCLE_TIMEOUT_SECONDS` | `120` | Maximum duration of one cycle |
 
+### First run
+
+A server registers your agent only if it was started with the agent's name
+listed. This is needed once: after its first run, the agent keeps its identity
+and runs on the same server without the list.
+
+```bash
+uvx unitares stop
+UNITARES_RESIDENTS="UNITARES Resident" uvx unitares
+```
+
+Then start your agent once with `UNITARES_FIRST_RUN=1`. The listed name must
+match `UNITARES_RESIDENT_NAME`; if it does not, the first run stops with
+`ResidentRegistrationRefused`. The identity is saved under
+`~/.unitares/anchors/`; keep that folder.
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the non-privileged boundary and
 [CONTRIBUTING.md](CONTRIBUTING.md) for the development contract.
