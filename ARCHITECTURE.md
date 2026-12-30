@@ -51,9 +51,11 @@ boundary.
 ## Runtime seam
 
 `ResidentAgent` subclasses the public SDK's `GovernanceAgent`. The SDK owns MCP
-connection, identity anchors, check-ins, heartbeats, and pause delivery. An
-injected `TurnBackend` owns reasoning and returns a transport-neutral
-`ResidentTurn`. The runtime converts that turn into the SDK's `CycleResult`.
+connection, identity anchors, check-ins, heartbeats, and policy-response
+handling (observational recommendations by default; lifecycle pauses only when
+the operator enables `enforce`). An injected `TurnBackend` owns reasoning and
+returns a transport-neutral `ResidentTurn`. The runtime converts that turn into
+the SDK's `CycleResult`.
 
 This seam keeps provider choice outside governance. OpenAI, Anthropic, local
 models, or a Hermes adapter can implement `TurnBackend` without changing the
