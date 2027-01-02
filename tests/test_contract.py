@@ -109,11 +109,23 @@ def test_newer_major_error_names_the_supported_major():
         validate_discovery(_discovery("6.0.0"), sdk_supports_start_session=True)
 
 
-def test_5x_requires_start_session_sdk_support():
-    report = validate_discovery(_discovery("5.0.0"), sdk_supports_start_session=True)
+def test_5x_requires_start_session_sdk_support(monkeypatch):
+    from unitares_sdk import GovernanceClient
+
+    # Default path against locked unitares-sdk 0.7.1 (dispatches onboard): refused.
+    monkeypatch.delattr(GovernanceClient, "ONBOARD_TOOL", raising=False)
+    with pytest.raises(ContractCompatibilityError, match="prunes onboard"):
+        validate_discovery(_discovery("5.0.0"))
+
+    # Default path when SDK declares ONBOARD_TOOL == "start_session": accepted.
+    monkeypatch.setattr(
+        GovernanceClient, "ONBOARD_TOOL", "start_session", raising=False
+    )
+    report = validate_discovery(_discovery("5.0.0"))
     assert report["compatible"] is True
     assert report["interface"]["version"] == "5.0.0"
 
+    # Explicit override remains available for offline artifact checks.
     with pytest.raises(ContractCompatibilityError, match="prunes onboard"):
         validate_discovery(_discovery("5.0.0"), sdk_supports_start_session=False)
 

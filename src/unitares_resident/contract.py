@@ -53,15 +53,12 @@ def _mapping(value: object) -> Mapping[str, Any]:
 
 
 def sdk_uses_start_session() -> bool:
-    """Return True if the installed unitares_sdk onboards via start_session."""
+    """Return True if the installed SDK dispatches onboarding via start_session."""
     try:
-        from unitares_sdk import client as sdk_client
+        from unitares_sdk import GovernanceClient
     except Exception:
         return False
-    identity_tools = getattr(sdk_client, "_IDENTITY_TOOLS", ())
-    return isinstance(identity_tools, (set, frozenset, tuple, list)) and (
-        "start_session" in identity_tools
-    )
+    return getattr(GovernanceClient, "ONBOARD_TOOL", "onboard") == "start_session"
 
 
 def validate_core_contract(
