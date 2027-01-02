@@ -98,15 +98,24 @@ def test_check_core_contract_accepts_2_11_0_artifact(tmp_path: Path):
     assert report["interface"]["version"] == "2.11.0"
 
 
-@pytest.mark.parametrize("version", ["1.0.0", "5.0.0", "banana"])
+@pytest.mark.parametrize("version", ["1.0.0", "6.0.0", "banana"])
 def test_rejects_unsupported_interface_versions(version):
     with pytest.raises(ContractCompatibilityError):
-        validate_discovery(_discovery(version))
+        validate_discovery(_discovery(version), sdk_supports_start_session=True)
 
 
 def test_newer_major_error_names_the_supported_major():
-    with pytest.raises(ContractCompatibilityError, match="supported major 4"):
-        validate_discovery(_discovery("5.0.0"))
+    with pytest.raises(ContractCompatibilityError, match="supported major 5"):
+        validate_discovery(_discovery("6.0.0"), sdk_supports_start_session=True)
+
+
+def test_5x_requires_start_session_sdk_support():
+    report = validate_discovery(_discovery("5.0.0"), sdk_supports_start_session=True)
+    assert report["compatible"] is True
+    assert report["interface"]["version"] == "5.0.0"
+
+    with pytest.raises(ContractCompatibilityError, match="prunes onboard"):
+        validate_discovery(_discovery("5.0.0"), sdk_supports_start_session=False)
 
 
 def test_rejects_missing_live_capability():
