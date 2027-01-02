@@ -4,7 +4,8 @@ UNITARES Resident is the first-party agent userland for
 [UNITARES](https://github.com/cirwel/unitares): a cohesive, persistent agent
 experience built as an ordinary client of UNITARES Core.
 
-Core records, scores, interrupts, and remembers. Resident owns the conversation
+Core records, scores, recommends (and holds governed writes only when an
+operator opts into `enforce`), and remembers. Resident owns the conversation
 loop, model/provider adapters, tools, scheduling, queues, and user interaction.
 The split is intentional:
 
@@ -15,7 +16,7 @@ UNITARES Resident       conversation · providers · tools · queues
       |
 public unitares-sdk     identity · check-ins · policy responses · memory
       |
-UNITARES Core           governance · audit · knowledge · structured review
+UNITARES Core           identity · findings · review · outcomes · check-in scoring
 ```
 
 Resident has no direct database access, imports no UNITARES server internals,
