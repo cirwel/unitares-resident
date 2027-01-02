@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from packaging.specifiers import SpecifierSet
+from packaging.version import Version
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -19,13 +20,26 @@ def test_reads_the_real_pin_from_this_repo():
 
     Version-agnostic on purpose: naming the current floor here made every pin
     bump (including the ones bump_sdk_pin.py opens) fail this test. What stays
-    fixed is the shape: a floor plus the next-minor ceiling the bumper writes.
+    fixed is the shape: one `>=` floor plus one `<M.N.0` minor ceiling at or
+    one minor above the single-minor window `bump_sdk_pin.py` writes (wider by
+    one minor only when pre-validating an upcoming SDK minor before PyPI tag).
     """
     root = Path(__file__).resolve().parents[1]
     pin = read_pin((root / "pyproject.toml").read_text())
     floors = [spec.version for spec in pin if spec.operator == ">="]
-    assert len(floors) == 1, f"expected exactly one >= floor in {pin}"
-    assert pin == SpecifierSet(next_pin(floors[0]))
+    ceilings = [spec.version for spec in pin if spec.operator == "<"]
+    assert len(pin) == 2 and len(floors) == 1 and len(ceilings) == 1, (
+        f"expected '>=floor,<ceiling' in {pin}"
+    )
+    default_window = SpecifierSet(next_pin(floors[0]))
+    default_ceiling = Version(
+        next(spec.version for spec in default_window if spec.operator == "<")
+    )
+    ceiling = Version(ceilings[0])
+    assert ceiling.micro == 0 and ceiling.pre is None
+    assert default_ceiling <= ceiling <= Version(
+        f"{default_ceiling.major}.{default_ceiling.minor + 1}.0"
+    )
 
 
 @pytest.mark.parametrize(
