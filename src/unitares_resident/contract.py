@@ -18,7 +18,12 @@ MIN_INTERFACE_VERSION = (1, 1, 0)
 # Interface 4.0.0 prunes duplicate public tool spellings (search_knowledge_graph
 # and call_model). Resident calls neither; the four lifecycle capabilities and
 # success envelope below are unchanged.
-MAX_INTERFACE_MAJOR = 4
+# Interface 5.0.0 promotes start_session to canonical and prunes onboard.
+# Resident's required lifecycle capabilities already name start_session, but
+# onboarding goes through unitares_sdk.GovernanceClient.onboard(); accepting
+# 5.x is therefore gated on the installed SDK calling start_session.
+MAX_INTERFACE_MAJOR = 5
+START_SESSION_REQUIRED_MAJOR = 5
 LIFECYCLE_ENVELOPE_SCHEMA = "unitares.lifecycle-envelope.v1"
 REQUIRED_LIFECYCLE_CAPABILITIES = (
     "start_session",
@@ -47,9 +52,20 @@ def _mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+def sdk_uses_start_session() -> bool:
+    """Return True if the installed SDK dispatches onboarding via start_session."""
+    try:
+        from unitares_sdk import GovernanceClient
+    except Exception:
+        return False
+    return getattr(GovernanceClient, "ONBOARD_TOOL", "onboard") == "start_session"
+
+
 def validate_core_contract(
     contract: Mapping[str, Any],
     tool_names: Iterable[str],
+    *,
+    sdk_supports_start_session: bool | None = None,
 ) -> dict[str, Any]:
     """Validate a live or checked-in Core contract at the public boundary."""
 
@@ -77,6 +93,17 @@ def validate_core_contract(
             issues.append(
                 f"interface version {version} is older than required {minimum}"
             )
+        elif parsed_version[0] >= START_SESSION_REQUIRED_MAJOR:
+            sdk_ready = (
+                sdk_uses_start_session()
+                if sdk_supports_start_session is None
+                else sdk_supports_start_session
+            )
+            if not sdk_ready:
+                issues.append(
+                    f"interface version {version} prunes onboard; installed "
+                    "unitares-sdk still calls onboard (upgrade unitares-sdk)"
+                )
 
     federation = _mapping(contract.get("federation"))
     negotiation = _mapping(federation.get("negotiation"))
@@ -128,7 +155,11 @@ def validate_core_contract(
     }
 
 
-def validate_discovery(payload: Mapping[str, Any]) -> dict[str, Any]:
+def validate_discovery(
+    payload: Mapping[str, Any],
+    *,
+    sdk_supports_start_session: bool | None = None,
+) -> dict[str, Any]:
     """Validate the result of the public ``list_tools(lite=true)`` call."""
 
     contract = payload.get("interface_contract")
@@ -145,4 +176,8 @@ def validate_discovery(payload: Mapping[str, Any]) -> dict[str, Any]:
                 names.append(entry)
             elif isinstance(entry, Mapping) and isinstance(entry.get("name"), str):
                 names.append(entry["name"])
-    return validate_core_contract(contract, names)
+    return validate_core_contract(
+        contract,
+        names,
+        sdk_supports_start_session=sdk_supports_start_session,
+    )
