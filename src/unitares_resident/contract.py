@@ -15,7 +15,10 @@ MIN_INTERFACE_VERSION = (1, 1, 0)
 # one (the SDK CycleResult default, "compact"; tests/test_runtime.py holds that),
 # so it still gets the full success envelope. 3.1.0 only names arguments a
 # tool schema lacks; no input schema moved.
-MAX_INTERFACE_MAJOR = 3
+# Interface 4.0.0 prunes duplicate public tool spellings (search_knowledge_graph
+# and call_model). Resident calls neither; the four lifecycle capabilities and
+# success envelope below are unchanged.
+MAX_INTERFACE_MAJOR = 4
 LIFECYCLE_ENVELOPE_SCHEMA = "unitares.lifecycle-envelope.v1"
 REQUIRED_LIFECYCLE_CAPABILITIES = (
     "start_session",
