@@ -54,10 +54,11 @@ def test_accepts_compatible_live_discovery():
 
 
 @pytest.mark.parametrize(
-    "version", ["1.1.0", "1.52.0", "2.0.0", "2.5.0", "2.11.0", "3.0.0", "3.1.0"]
+    "version",
+    ["1.1.0", "1.52.0", "2.0.0", "2.5.0", "2.11.0", "3.0.0", "3.1.0", "4.0.0"],
 )
 def test_accepts_supported_interface_majors(version):
-    """Core 4.x ships interface 2.5.0 through 3.1.0; 1.x Cores stay supported."""
+    """Core ships interface 1.x through 4.x; Resident's lifecycle contract holds."""
     report = validate_discovery(_discovery(version))
     assert report["compatible"] is True
     assert report["interface"]["version"] == version
@@ -97,15 +98,15 @@ def test_check_core_contract_accepts_2_11_0_artifact(tmp_path: Path):
     assert report["interface"]["version"] == "2.11.0"
 
 
-@pytest.mark.parametrize("version", ["1.0.0", "4.0.0", "banana"])
+@pytest.mark.parametrize("version", ["1.0.0", "5.0.0", "banana"])
 def test_rejects_unsupported_interface_versions(version):
     with pytest.raises(ContractCompatibilityError):
         validate_discovery(_discovery(version))
 
 
 def test_newer_major_error_names_the_supported_major():
-    with pytest.raises(ContractCompatibilityError, match="supported major 3"):
-        validate_discovery(_discovery("4.0.0"))
+    with pytest.raises(ContractCompatibilityError, match="supported major 4"):
+        validate_discovery(_discovery("5.0.0"))
 
 
 def test_rejects_missing_live_capability():
